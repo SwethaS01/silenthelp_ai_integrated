@@ -1,0 +1,853 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>SilentHelp — A Safe Space for Introverts</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;1,9..40,300&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <link rel="stylesheet" href="style.css"/>
+</head>
+<body>
+
+<div class="bg-canvas">
+  <canvas id="particleCanvas"></canvas>
+  <div class="mesh-gradient"></div>
+  <div class="noise"></div>
+</div>
+
+<!-- ═══ HELLO BANNER (shows when logged in) ═══ -->
+<div class="hello-banner" id="helloBanner">
+  <div class="hello-banner-inner">
+    <span class="hello-greeting" onclick="openProfileModal()" title="View / edit your profile">
+      👋 Hello, <strong id="helloName">friend</strong>! <span class="hello-edit-hint">✏️ Tap to view profile</span>
+    </span>
+    <div class="hello-quick-links">
+      <button onclick="showPage('help')">🤝 Ask Help</button>
+      <button onclick="showPage('food-market')">🛒 Food Market</button>
+      <button onclick="showPage('my-orders')">📦 My Orders</button>
+      <button onclick="showPage('request')">📋 Requests</button>
+      <button onclick="showPage('emergency')">🆘 Emergency</button>
+      <button onclick="openProfileModal()">👤 Profile</button>
+      <button onclick="logout()">🚪 Logout</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ GLOBAL DONATION ALERT BANNER ═══ -->
+<div id="donationAlertBanner" class="donation-alert-banner hidden">
+  <div class="dab-inner">
+    <span class="dab-icon">🍱</span>
+    <div class="dab-text">
+      <strong id="dabTitle">Food Available Near You!</strong>
+      <span id="dabMsg">Someone just donated food. Claim it before it's gone!</span>
+    </div>
+    <button class="dab-cta" onclick="closeDonationBanner();showPage('food-market')" id="dabCta">View Food →</button>
+    <button class="dab-close" onclick="closeDonationBanner()">✕</button>
+  </div>
+</div>
+
+<!-- ═══ PROFILE MODAL ═══ -->
+<div class="modal-overlay" id="profileModal">
+  <div class="modal-box profile-modal-box">
+    <div class="modal-header">
+      <h3 id="profileModalTitle">👤 My Profile</h3>
+      <button class="modal-close" onclick="closeProfileModal()">✕</button>
+    </div>
+    <div class="profile-modal-body">
+      <div class="profile-avatar-row">
+        <div class="profile-avatar" id="profileAvatar">?</div>
+        <div>
+          <div class="profile-avatar-name" id="profileAvatarName">—</div>
+          <div class="profile-avatar-email" id="profileAvatarEmail">—</div>
+        </div>
+      </div>
+      <div class="profile-form">
+        <div class="profile-field-row">
+          <div class="profile-field">
+            <label id="lbl-profile-name">Full Name</label>
+            <input type="text" id="profileName" placeholder="Your full name" />
+          </div>
+          <div class="profile-field">
+            <label id="lbl-profile-phone">Phone Number</label>
+            <input type="tel" id="profilePhone" placeholder="+91 XXXXX XXXXX" />
+          </div>
+        </div>
+        <div class="profile-field">
+          <label id="lbl-profile-address">Address</label>
+          <input type="text" id="profileAddress" placeholder="Door no, Street name" />
+        </div>
+        <div class="profile-field-row">
+          <div class="profile-field">
+            <label id="lbl-profile-city">City</label>
+            <input type="text" id="profileCity" placeholder="City" />
+          </div>
+          <div class="profile-field">
+            <label id="lbl-profile-pincode">Pincode</label>
+            <input type="text" id="profilePincode" placeholder="600001" maxlength="6" />
+          </div>
+        </div>
+        <div class="profile-email-note">
+          <span>📧 <span id="lbl-profile-email">Email</span>: </span><strong id="profileEmailDisplay">—</strong>
+          <small id="lbl-profile-email-note">(email cannot be changed)</small>
+        </div>
+        <!-- ── App Language Preference ── -->
+        <div class="profile-field" style="margin-top:14px">
+          <label id="lbl-profile-lang">🌐 App Language</label>
+          <div class="lang-chips profile-lang-chips" id="profileLangChips">
+            <button class="lang-chip active" data-lang="en" onclick="setProfileLang(this)">English</button>
+            <button class="lang-chip" data-lang="ta" onclick="setProfileLang(this)">தமிழ்</button>
+            <button class="lang-chip" data-lang="hi" onclick="setProfileLang(this)">हिन्दी</button>
+            <button class="lang-chip" data-lang="te" onclick="setProfileLang(this)">తెలుగు</button>
+            <button class="lang-chip" data-lang="ml" onclick="setProfileLang(this)">മലയാളം</button>
+            <button class="lang-chip" data-lang="kn" onclick="setProfileLang(this)">ಕನ್ನಡ</button>
+          </div>
+        </div>
+        <div class="form-msg" id="profileMsg"></div>
+      </div>
+    </div>
+    <div class="profile-modal-footer">
+      <button class="btn-primary profile-save-btn" onclick="saveProfile()" id="btnSaveProfile">💾 Save Changes</button>
+      <button class="btn-ghost btn-sm profile-logout-btn" onclick="logoutFromProfile()" id="btnLogoutProfile">🚪 Logout</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ NAV ═══ -->
+<nav id="navbar">
+  <div class="nav-inner">
+    <div class="logo" onclick="showPage('home')">
+      <div class="logo-mark">
+        <svg width="26" height="26" viewBox="0 0 28 28" fill="none">
+          <path d="M14 2L17.5 10H26L19.5 15L22 23L14 18L6 23L8.5 15L2 10H10.5L14 2Z" fill="url(#sg)"/>
+          <defs><linearGradient id="sg" x1="2" y1="2" x2="26" y2="26"><stop stop-color="#2EFFA0"/><stop offset="1" stop-color="#9B8FFF"/></linearGradient></defs>
+        </svg>
+      </div>
+      <span class="logo-text">SilentHelp</span>
+    </div>
+    <div class="nav-links">
+      <button class="nav-btn" id="navHelp" onclick="showPage('help')"><span class="nav-icon">🤝</span>Ask Help</button>
+      <button class="nav-btn" id="navFoodMarket" onclick="showPage('food-market')"><span class="nav-icon">🛒</span>Food Market</button>
+      <button class="nav-btn" id="navDonate" onclick="showPage('donate')"><span class="nav-icon">🍱</span>Donate</button>
+      <button class="nav-btn" onclick="showPage('track')"><span class="nav-icon">📍</span>Track</button>
+      <button class="nav-btn" id="navMyOrders" onclick="showPage('my-orders')" style="display:none"><span class="nav-icon">📦</span>My Orders</button>
+      <button class="nav-btn" id="navContact" onclick="showPage('contact')"><span class="nav-icon">💬</span>Contact</button>
+      <button class="nav-btn" id="navRequest" onclick="showPage('request')"><span class="nav-icon">📋</span>Requests</button>
+      <button class="nav-btn" id="navInbox" onclick="openInboxPage()"><span class="nav-icon">📬</span>Inbox <span id="inboxNavBadge" style="display:none;background:var(--accent);color:var(--bg);border-radius:50%;font-size:0.65rem;font-weight:800;padding:1px 6px;margin-left:3px;min-width:18px;height:18px;align-items:center;justify-content:center">0</span></button>
+      <button class="nav-btn" onclick="showPage('volunteers')"><span class="nav-icon">🏅</span>Volunteers</button>
+      <button class="nav-btn nav-emergency-btn" onclick="showPage('emergency')"><span class="nav-icon">🆘</span>Emergency</button>
+      <button class="nav-btn nav-ai-btn" onclick="showPage('ai-chat')"><span class="nav-icon">✨</span>AI Chat</button>
+      <!-- shown when logged out -->
+      <button class="nav-btn nav-login" id="navLogin" onclick="showPage('login')">Login</button>
+      <button class="nav-btn nav-register" id="navRegister" onclick="showPage('register')">Register</button>
+      <!-- shown when logged in -->
+      <div class="nav-welcome" id="navWelcome" onclick="openProfileModal()" title="View profile">
+        <span class="nav-welcome-dot"></span>
+        <span id="navWelcomeName">Hello!</span>
+      </div>
+    </div>
+    <button class="hamburger" id="hamburger" onclick="toggleMenu()"><span></span><span></span><span></span></button>
+  </div>
+  <div class="mobile-menu" id="mobileMenu">
+    <button onclick="showPage('help');toggleMenu()">🤝 Ask Help</button>
+    <button onclick="showPage('food-market');toggleMenu()">🛒 Food Market</button>
+    <button onclick="showPage('donate');toggleMenu()">🍱 Donate</button>
+    <button onclick="showPage('track');toggleMenu()">📍 Track</button>
+    <button onclick="showPage('my-orders');toggleMenu()">📦 My Orders</button>
+    <button onclick="showPage('contact');toggleMenu()">💬 Contact</button>
+    <button onclick="showPage('request');toggleMenu()">📋 Requests</button>
+    <button onclick="showPage('volunteers');toggleMenu()">🏅 Volunteers</button>
+    <button onclick="showPage('emergency');toggleMenu()">🆘 Emergency</button>
+    <button onclick="showPage('ai-chat');toggleMenu()">✨ AI Chat</button>
+    <button id="mobileLogin" onclick="showPage('login');toggleMenu()">Login</button>
+    <button id="mobileRegister" onclick="showPage('register');toggleMenu()">Register</button>
+    <button id="mobileLogout" onclick="logout();toggleMenu()" style="display:none">🚪 Logout</button>
+  </div>
+</nav>
+
+<!-- ═══ HOME ═══ -->
+<div id="page-home" class="page active">
+  <section class="hero">
+    <div class="hero-badge reveal"><span class="pulse-dot"></span> A safe, judgment-free space</div>
+    <h1 class="hero-title reveal delay-1">Help flows <em>silently</em>,<br>lives change <em>loudly</em>.</h1>
+    <p class="hero-sub reveal delay-2">Designed for introverts who hesitate to ask for help in person.<br>Ask doubts, seek support, donate food, or buy donated meals — quietly, comfortably.</p>
+    <div class="hero-ctas reveal delay-3">
+      <button class="btn-primary" onclick="showPage('help')"><span>Ask for Help</span><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button class="btn-ghost" onclick="showPage('food-market')">Browse Food Market →</button>
+    </div>
+    <div class="feature-grid reveal delay-4">
+      <div class="feature-card fc-help" onclick="showPage('help')"><div class="fc-glow"></div><span class="fc-icon">🤝</span><h3>Ask Help</h3><p>Academic, career, personal — ask anonymously without fear.</p><div class="fc-modes"><span class="mode-tag free">Free</span><span class="mode-tag paid">Premium</span></div><span class="fc-cta">Get support →</span></div>
+      <div class="feature-card fc-food" onclick="showPage('food-market')"><div class="fc-glow"></div><span class="fc-icon">🛒</span><h3>Food Market</h3><p>Browse and buy donated foods at very low prices, or claim free items.</p><div class="fc-modes"><span class="mode-tag free">Free Items</span><span class="mode-tag paid">Buy Items</span></div><span class="fc-cta">Browse now →</span></div>
+      <div class="feature-card fc-donate" onclick="showPage('donate')"><div class="fc-glow"></div><span class="fc-icon">🍱</span><h3>Donate Food</h3><p>Reduce food waste from events. Connect leftover food to those who need it.</p><div class="fc-modes"><span class="mode-tag free">Free Donate</span><span class="mode-tag paid">Sell Surplus</span></div><span class="fc-cta">Donate now →</span></div>
+      <div class="feature-card fc-sched" onclick="showPage('scheduled')"><div class="fc-glow"></div><span class="fc-icon">📅</span><h3>Schedule Help</h3><p>Book a session with experts at your preferred date & time slot.</p><div class="fc-modes"><span class="mode-tag free">Free</span><span class="mode-tag paid">Premium</span></div><span class="fc-cta">Book now →</span></div>
+      <div class="feature-card fc-track" onclick="showPage('my-orders')"><div class="fc-glow"></div><span class="fc-icon">📦</span><h3>My Orders</h3><p>View all your orders, track delivery, and download invoices anytime.</p><div class="fc-modes"><span class="mode-tag free">Track Live</span><span class="mode-tag paid">Invoice</span></div><span class="fc-cta">View orders →</span></div>
+    </div>
+    <div class="stats-row reveal delay-5">
+      <div class="stat"><strong>2,400+</strong><span>Help Requests</span></div><div class="stat-divider"></div>
+      <div class="stat"><strong>8,100+</strong><span>Meals Donated</span></div><div class="stat-divider"></div>
+      <div class="stat"><strong>24/7</strong><span>Always Available</span></div><div class="stat-divider"></div>
+      <div class="stat"><strong>0</strong><span>Embarrassment</span></div>
+    </div>
+  </section>
+</div>
+
+<!-- ═══ HELP ═══ -->
+<div id="page-help" class="page">
+  <section class="inner-page">
+    <div class="page-header">
+      <button class="back-btn" onclick="showPage('home')">← Back</button>
+      <div class="page-tag">🤝 Support</div>
+      <h2>Ask for Help</h2>
+      <p>You're not alone. Describe what you need — someone will listen.</p>
+    </div>
+    <div class="mode-selector reveal">
+      <button class="mode-btn active" id="help-mode-free" onclick="switchHelpMode('free')"><span class="mode-icon">🆓</span><div><strong>Free Help</strong><small>Community volunteers respond</small></div></button>
+      <button class="mode-btn" id="help-mode-paid" onclick="switchHelpMode('paid')"><span class="mode-icon">⭐</span><div><strong>Premium Help</strong><small>Expert verified mentors · ₹49–₹499</small></div></button>
+    </div>
+    <div class="form-card reveal">
+      <div id="paid-help-banner" class="paid-banner hidden"><span>⭐ Premium Mode</span> — Your request goes to verified experts. Response within 2 hours.
+        <div class="pricing-chips">
+          <label><input type="radio" name="helpPrice" value="49"> Quick Answer ₹49</label>
+          <label><input type="radio" name="helpPrice" value="149" checked> Detailed Guidance ₹149</label>
+          <label><input type="radio" name="helpPrice" value="499"> 1:1 Session ₹499</label>
+        </div>
+      </div>
+      <div class="form-grid">
+        <div class="field"><label>Your Name</label><input type="text" id="helpUser" placeholder="How should we address you?"/></div>
+        <div class="field"><label>Category</label><div class="select-wrap"><select id="helpCategory"><option value="">Select category...</option><option>Academic / Subject Doubt</option><option>Career Advice</option><option>Personal / Life Help</option><option>Mental Wellness</option><option>Tech & Coding</option><option>Finance & Legal</option><option>Other</option></select></div></div>
+      </div>
+      <div class="field"><label>Title</label><input type="text" id="helpTitle" placeholder="Brief title for your request"/></div>
+      <div class="field"><label>Your Message</label><textarea id="helpMessage" placeholder="Describe what help you need... Take your time, no rush."></textarea></div>
+      <div class="field"><label>Your Location (optional)</label><div class="location-input-wrap"><input type="text" id="helpLocation" placeholder="City or area"/><button class="locate-btn" onclick="detectLocation('helpLocation', event)">📍 Detect</button></div></div>
+      <button class="btn-primary full" onclick="submitHelp()"><span>Submit Help Request</span></button>
+      <p class="form-msg" id="helpMsg"></p>
+    </div>
+    <div class="map-section reveal"><h3 class="map-title">📍 Nearby Help Centers</h3><p class="map-subtitle">Find in-person support locations near you</p><div id="helpMap" class="map-container"></div></div>
+  </section>
+</div>
+
+<!-- ═══ FOOD MARKET ═══ -->
+<div id="page-food-market" class="page">
+  <section class="inner-page">
+    <div class="page-header">
+      <button class="back-btn" onclick="showPage('home')">← Back</button>
+      <div class="page-tag">🛒 Food Market</div>
+      <h2>Browse Donated Food</h2>
+      <p>Purchase surplus food at very low cost, or claim free items near you.</p>
+    </div>
+    <div class="filter-bar reveal">
+      <div class="filter-tabs">
+        <button class="ftab active" onclick="filterFood('all',this)">All</button>
+        <button class="ftab" onclick="filterFood('free',this)">🆓 Free</button>
+        <button class="ftab" onclick="filterFood('paid',this)">💰 Buy</button>
+        <button class="ftab" onclick="filterFood('veg',this)">🥦 Veg</button>
+        <button class="ftab" onclick="filterFood('nonveg',this)">🍗 Non-Veg</button>
+        <button class="ftab" onclick="filterFood('sweets',this)">🍮 Sweets</button>
+      </div>
+      <div class="search-wrap"><input type="text" id="foodSearch" placeholder="Search food items..." oninput="searchFood(this.value)"/><span class="search-icon">🔍</span></div>
+    </div>
+    <div class="food-grid reveal" id="foodGrid"></div>
+    <div class="cart-bar" id="cartBar">
+      <div class="cart-info"><span>🛒 <strong id="cartCount">0</strong> items</span><span class="cart-total">₹<strong id="cartTotal">0</strong></span></div>
+      <button class="btn-primary" onclick="showPage('checkout')">Proceed to Checkout →</button>
+    </div>
+    <div class="map-section reveal" style="margin-top:40px"><h3 class="map-title">📍 Food Available Near You</h3><p class="map-subtitle">Locate donation points on the map</p><div id="foodMap" class="map-container"></div></div>
+  </section>
+</div>
+
+<!-- ═══ CHECKOUT ═══ -->
+<div id="page-checkout" class="page">
+  <section class="inner-page narrow">
+    <div class="page-header">
+      <button class="back-btn" onclick="showPage('food-market')">← Back to Market</button>
+      <div class="page-tag">💳 Checkout</div>
+      <h2>Complete Your Order</h2>
+    </div>
+    <div class="form-card reveal">
+      <div class="order-summary" id="orderSummary"></div>
+      <hr class="divider"/>
+      <div class="form-grid">
+        <div class="field"><label>Your Name</label><input type="text" id="checkoutName" placeholder="Full name"/></div>
+        <div class="field"><label>Phone Number</label><input type="tel" id="checkoutPhone" placeholder="For delivery coordination"/></div>
+      </div>
+      <div class="field"><label>Delivery Address</label><textarea id="checkoutAddress" placeholder="Full delivery address..." style="height:80px"></textarea></div>
+      <div class="field"><label>Delivery Location on Map</label><div id="deliveryMap" class="map-container" style="height:220px"></div><small class="map-hint">📍 Click the map to pin your delivery location</small></div>
+      <div class="payment-methods">
+        <h4>Payment Method</h4>
+        <label class="pay-option"><input type="radio" name="payment" value="upi" checked onclick="showPaymentPanel('upi')"><span>📱 UPI / PhonePe / GPay</span></label>
+        <label class="pay-option"><input type="radio" name="payment" value="card" onclick="showPaymentPanel('card')"><span>💳 Debit / Credit Card</span></label>
+        <label class="pay-option"><input type="radio" name="payment" value="cod" onclick="showPaymentPanel('cod')"><span>💵 Cash on Delivery</span></label>
+      </div>
+
+      <!-- UPI QR Panel -->
+      <div id="upiPanel" class="payment-panel" style="display:block">
+        <div class="upi-qr-box">
+          <div class="upi-qr-title">📲 Scan &amp; Pay via UPI</div>
+          <div class="upi-qr-wrap">
+            <canvas id="upiQRCanvas" width="180" height="180"></canvas>
+            <div class="upi-qr-overlay" id="upiQROverlay">
+              <span>🔄 Generating QR…</span>
+            </div>
+          </div>
+          <div class="upi-id-row">
+            <span class="upi-id-label">UPI ID:</span>
+            <span class="upi-id-val" id="upiIdDisplay">silenthelp@upi</span>
+            <button class="btn-copy-upi" onclick="copyUPI()">📋 Copy</button>
+          </div>
+          <small class="upi-hint">Open PhonePe / GPay / Paytm → Scan or pay to UPI ID above</small>
+          <div class="upi-scan-row">
+            <button class="btn-scan-upi" onclick="triggerQRScan()">📷 Scan from Camera</button>
+            <input type="file" id="qrFileInput" accept="image/*" style="display:none" onchange="readQRFromFile(event)">
+            <button class="btn-scan-upi btn-ghost-sm" onclick="document.getElementById('qrFileInput').click()">🖼 Upload QR Image</button>
+          </div>
+          <div id="qrScanResult" class="qr-scan-result" style="display:none"></div>
+        </div>
+      </div>
+
+      <!-- Card Details Panel -->
+      <div id="cardPanel" class="payment-panel" style="display:none">
+        <div class="card-form-box">
+          <div class="card-preview" id="cardPreview">
+            <div class="card-preview-chip">▬</div>
+            <div class="card-preview-num" id="previewNum">•••• •••• •••• ••••</div>
+            <div class="card-preview-row">
+              <div><div class="card-preview-lbl">CARD HOLDER</div><div class="card-preview-val" id="previewName">YOUR NAME</div></div>
+              <div><div class="card-preview-lbl">EXPIRES</div><div class="card-preview-val" id="previewExp">MM/YY</div></div>
+            </div>
+          </div>
+          <div class="form-grid" style="margin-top:16px">
+            <div class="field" style="grid-column:1/-1">
+              <label>Card Number</label>
+              <input type="text" id="cardNumber" placeholder="1234 5678 9012 3456" maxlength="19" oninput="formatCardNum(this)" />
+            </div>
+            <div class="field" style="grid-column:1/-1">
+              <label>Cardholder Name</label>
+              <input type="text" id="cardName" placeholder="Name on card" oninput="document.getElementById('previewName').textContent=this.value.toUpperCase()||'YOUR NAME'" />
+            </div>
+            <div class="field">
+              <label>Expiry Date</label>
+              <input type="text" id="cardExpiry" placeholder="MM/YY" maxlength="5" oninput="formatExpiry(this)" />
+            </div>
+            <div class="field">
+              <label>CVV</label>
+              <input type="password" id="cardCvv" placeholder="•••" maxlength="4" />
+            </div>
+          </div>
+          <small class="upi-hint">🔒 Your card details are encrypted &amp; stored securely for this transaction only.</small>
+        </div>
+      </div>
+
+      <!-- COD Panel -->
+      <div id="codPanel" class="payment-panel" style="display:none">
+        <div class="cod-box">
+          <span class="cod-icon">💵</span>
+          <p>Pay in cash when your order is delivered. Keep exact change ready.</p>
+        </div>
+      </div>
+      <div class="order-total-row"><span>Order Total:</span><strong>₹<span id="checkoutTotal">0</span></strong></div>
+      <button class="btn-primary full" onclick="placeOrder()"><span>Place Order</span></button>
+      <p class="form-msg" id="checkoutMsg"></p>
+    </div>
+  </section>
+</div>
+
+<!-- ═══ MY ORDERS ═══ -->
+<div id="page-my-orders" class="page">
+  <section class="inner-page">
+    <div class="page-header">
+      <button class="back-btn" onclick="showPage('home')">← Back</button>
+      <div class="page-tag">📦 My Orders</div>
+      <h2>Your Orders</h2>
+      <p>All your food orders — track delivery and download invoices.</p>
+    </div>
+    <div id="myOrdersList" class="orders-list reveal"></div>
+  </section>
+</div>
+
+<!-- ═══ DONATE ═══ -->
+<div id="page-donate" class="page">
+  <section class="inner-page">
+    <div class="page-header">
+      <button class="back-btn" onclick="showPage('home')">← Back</button>
+      <div class="page-tag">🍱 Food Donation</div>
+      <h2>Donate Surplus Food</h2>
+      <p>Turn leftover food from events into meals for those in need.</p>
+    </div>
+    <div class="mode-selector reveal">
+      <button class="mode-btn active" id="donate-mode-free" onclick="switchDonateMode('free')"><span class="mode-icon">🎁</span><div><strong>Free Donation</strong><small>Give away food at no cost</small></div></button>
+      <button class="mode-btn" id="donate-mode-paid" onclick="switchDonateMode('paid')"><span class="mode-icon">💰</span><div><strong>Sell Surplus</strong><small>Set a nominal price to recover costs</small></div></button>
+    </div>
+    <div class="form-card reveal">
+      <div id="paid-donate-banner" class="paid-banner hidden"><span>💰 Sell Mode</span> — Set a price for your surplus food. Buyers see it in the Food Market.</div>
+      <div class="form-grid">
+        <div class="field"><label>Donor Name</label><input type="text" id="donorName" placeholder="Your name"/></div>
+        <div class="field"><label>Phone Number</label><input type="tel" id="phone" placeholder="For pickup coordination"/></div>
+        <div class="field"><label>Food Type</label><input type="text" id="foodType" placeholder="e.g., Rice, Biryani, Sweets..."/></div>
+        <div class="field"><label>Quantity</label><input type="text" id="quantity" placeholder="e.g., 20 plates / 5 kg"/></div>
+        <div class="field"><label>Event Type</label><div class="select-wrap"><select id="eventType"><option value="">Select event...</option><option>Wedding</option><option>Birthday Party</option><option>Corporate Event</option><option>Religious Function</option><option>Restaurant Surplus</option><option>Home Cooked</option><option>Other</option></select></div></div>
+        <div class="field" id="priceField" style="display:none"><label>Price per Plate / kg (₹)</label><input type="number" id="foodPrice" placeholder="e.g., 30" min="1"/></div>
+      </div>
+      <div class="field"><label>Pickup Location</label><div class="location-input-wrap"><input type="text" id="location" placeholder="Full address"/><button class="locate-btn" onclick="detectLocation('location', event)">📍 Detect</button></div></div>
+      <div style="margin-top:12px"><label class="field-label">📍 Pin Pickup Location on Map</label><div id="pickupMap" class="map-container" style="height:240px;margin-top:8px"></div><small class="map-hint">Click on map to set exact pickup point</small></div>
+      <div class="field" style="margin-top:16px"><label>Additional Notes</label><textarea id="notes" placeholder="Dietary info, availability time, special instructions..."></textarea></div>
+      <button class="btn-primary full" onclick="submitDonation().then(()=>setTimeout(pollForNewDonations,1500))"><span>Submit Donation</span></button>
+      <p class="form-msg" id="donationMsg"></p>
+    </div>
+  </section>
+</div>
+
+<!-- ═══ TRACK ═══ -->
+<div id="page-track" class="page">
+  <section class="inner-page">
+    <div class="page-header">
+      <button class="back-btn" onclick="showPage('home')">← Back</button>
+      <div class="page-tag">📍 Tracking</div>
+      <h2>Track Your Order</h2>
+      <p>Real-time updates on your food order delivery.</p>
+    </div>
+    <div class="form-card reveal" style="max-width:500px;margin:0 auto 32px">
+      <div class="field"><label>Order ID</label><input type="text" id="trackOrderId" placeholder="e.g. SH-20260331-001"/></div>
+      <button class="btn-primary full" onclick="trackOrder()"><span>Track Order</span></button>
+    </div>
+    <div id="trackResult" class="track-result hidden reveal">
+      <div class="track-card">
+        <div class="track-header">
+          <div><div class="track-id" id="trackDisplayId"></div><div class="track-status-label" id="trackStatusLabel"></div></div>
+          <div class="track-eta" id="trackEta"></div>
+        </div>
+        <div class="track-stepper">
+          <div class="step" id="step-confirmed"><div class="step-dot">✓</div><span>Confirmed</span></div>
+          <div class="step-line"></div>
+          <div class="step" id="step-pickup"><div class="step-dot">🍱</div><span>Picked Up</span></div>
+          <div class="step-line"></div>
+          <div class="step" id="step-transit"><div class="step-dot">🚗</div><span>In Transit</span></div>
+          <div class="step-line"></div>
+          <div class="step" id="step-delivered"><div class="step-dot">🏠</div><span>Delivered</span></div>
+        </div>
+        <div class="map-section"><h3 class="map-title">📍 Live Tracking</h3><div id="trackMap" class="map-container" style="height:300px"></div></div>
+        <div class="track-details" id="trackDetails"></div>
+        <div style="margin-top:20px;display:flex;gap:10px">
+          <button class="btn-sm btn-invoice" onclick="openInvoiceFromTrack()">🧾 Download Invoice</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- ═══ CONTACT ═══ -->
+<div id="page-contact" class="page">
+  <section class="inner-page">
+    <div class="page-header">
+      <button class="back-btn" onclick="showPage('home')">← Back</button>
+      <div class="page-tag">💬 Contact Us</div>
+      <h2>Get In Touch</h2>
+      <p>Have questions about help, donations, or orders? We're here.</p>
+    </div>
+    <div class="contact-layout reveal">
+      <div class="contact-info">
+        <div class="info-card"><div class="info-icon">📧</div><h4>Email Us</h4><p>support@silenthelp.in</p><small>Response within 24 hours</small></div>
+        <div class="info-card"><div class="info-icon">📞</div><h4>Call Us</h4><p>+91 98765 43210</p><small>Mon–Sat, 9am–6pm IST</small></div>
+        <div class="info-card"><div class="info-icon">📍</div><h4>Our Location</h4><p>Chennai, Tamil Nadu</p><small>India</small></div>
+        <div class="info-card"><div class="info-icon">⏰</div><h4>Platform Hours</h4><p>24 / 7 Available</p><small>Always here for you</small></div>
+      </div>
+      <div class="form-card">
+        <div class="form-grid">
+          <div class="field"><label>Your Name</label><input type="text" id="contactName" placeholder="Full name"/></div>
+          <div class="field"><label>Email</label><input type="email" id="contactEmail" placeholder="your@email.com"/></div>
+          <div class="field"><label>Phone (optional)</label><input type="tel" id="contactPhone" placeholder="+91 XXXXX XXXXX"/></div>
+          <div class="field"><label>Subject</label><div class="select-wrap"><select id="contactSubject"><option value="">Select topic...</option><option>Help Request Support</option><option>Food Donation Query</option><option>Order / Tracking Issue</option><option>Refund Request</option><option>Partnership / NGO</option><option>Technical Issue</option><option>Other</option></select></div></div>
+        </div>
+        <div class="field"><label>Message</label><textarea id="contactMessage" placeholder="Tell us how we can help..." style="height:120px"></textarea></div>
+        <button class="btn-primary full" onclick="submitContact()"><span>Send Message</span></button>
+        <p class="form-msg" id="contactMsg"></p>
+      </div>
+    </div>
+    <div class="map-section reveal" style="margin-top:48px"><h3 class="map-title">📍 Find Us</h3><div id="contactMap" class="map-container" style="height:280px"></div></div>
+  </section>
+</div>
+
+<!-- ═══ LOGIN ═══ -->
+<div id="page-login" class="page">
+  <section class="inner-page narrow">
+    <div class="page-header"><button class="back-btn" onclick="showPage('home')">← Back</button><div class="page-tag">🔐 Auth</div><h2>Welcome Back</h2><p>Login to your SilentHelp account.</p></div>
+    <div class="form-card reveal">
+      <div class="auth-tabs">
+        <button class="tab-btn active" id="tab-pass" onclick="switchTab('pass')">Password</button>
+        <button class="tab-btn" id="tab-otp" onclick="switchTab('otp')">OTP Login</button>
+      </div>
+      <div id="panel-pass" class="tab-panel active">
+        <div class="field"><label>Email</label><input type="email" id="loginEmail" placeholder="your@email.com"/></div>
+        <div class="field"><label>Password</label><input type="password" id="loginPassword" placeholder="••••••••"/></div>
+        <button class="btn-primary full" onclick="loginPassword()"><span>Login</span></button>
+      </div>
+      <div id="panel-otp" class="tab-panel">
+        <div class="field"><label>Email</label><input type="email" id="otpEmail" placeholder="your@email.com"/></div>
+        <button class="btn-ghost full" onclick="sendOTP()">Send OTP to Email</button>
+        <div class="field" style="margin-top:18px"><label>Enter OTP</label><input type="text" id="otp" placeholder="6-digit code" maxlength="6"/></div>
+        <button class="btn-primary full" onclick="verifyOTP()">Verify OTP</button>
+      </div>
+      <p class="form-msg" id="authMsg"></p>
+      <p class="form-footer">Don't have an account? <a onclick="showPage('register')">Register →</a></p>
+    </div>
+  </section>
+</div>
+
+<!-- ═══ REGISTER ═══ -->
+<div id="page-register" class="page">
+  <section class="inner-page narrow">
+    <div class="page-header"><button class="back-btn" onclick="showPage('home')">← Back</button><div class="page-tag">✨ Join</div><h2>Create Account</h2><p>Join SilentHelp — no pressure, just support.</p></div>
+    <div class="form-card reveal">
+      <div class="field"><label>Full Name</label><input type="text" id="regName" placeholder="Your name"/></div>
+      <div class="field"><label>Email</label><input type="email" id="regEmail" placeholder="your@email.com"/></div>
+      <div class="field"><label>Password</label><input type="password" id="regPassword" placeholder="Create a strong password"/></div>
+      <button class="btn-primary full" onclick="register()"><span>Create Account</span></button>
+      <p class="form-msg" id="regMsg"></p>
+      <p class="form-footer">Already have an account? <a onclick="showPage('login')">Login →</a></p>
+    </div>
+  </section>
+</div>
+
+<!-- ═══ INVOICE MODAL ═══ -->
+<div class="modal-overlay" id="invoiceModal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3>🧾 Invoice</h3>
+      <button class="modal-close" onclick="closeInvoice()">✕</button>
+    </div>
+    <div id="invoiceContent"><!-- populated by JS --></div>
+    <div class="inv-actions">
+      <button class="btn-sm btn-invoice" onclick="downloadInvoicePDF()">⬇ Download PDF</button>
+      <button class="btn-sm" onclick="printInvoice()">🖨 Print</button>
+      <button class="btn-ghost btn-sm" onclick="closeInvoice()">Close</button>
+    </div>
+  </div>
+</div>
+
+
+<!-- ═══ SCHEDULED HELP PAGE ═══ -->
+<div id="page-scheduled" class="page">
+  <section class="inner-page">
+    <div class="page-header">
+      <button class="back-btn" onclick="showPage('help')">← Back</button>
+      <div class="page-tag">📅 Scheduled Help</div>
+      <h2>Schedule a Help Session</h2>
+      <p>Book a specific date & time slot for expert help — we'll be ready for you.</p>
+    </div>
+    <div class="form-card reveal">
+      <div class="lang-selector-row">
+        <label>🌐 Preferred Language</label>
+        <div class="lang-chips" id="schedLangChips">
+          <button class="lang-chip active" data-lang="en" onclick="selectLang(this,'sched')">English</button>
+          <button class="lang-chip" data-lang="ta" onclick="selectLang(this,'sched')">தமிழ்</button>
+          <button class="lang-chip" data-lang="hi" onclick="selectLang(this,'sched')">हिन्दी</button>
+          <button class="lang-chip" data-lang="te" onclick="selectLang(this,'sched')">తెలుగు</button>
+          <button class="lang-chip" data-lang="ml" onclick="selectLang(this,'sched')">മലയാളം</button>
+          <button class="lang-chip" data-lang="kn" onclick="selectLang(this,'sched')">ಕನ್ನಡ</button>
+        </div>
+        <input type="hidden" id="schedLang" value="en"/>
+      </div>
+      <div class="form-grid">
+        <div class="field"><label>Your Name</label><input type="text" id="schedName" placeholder="How should we address you?"/></div>
+        <div class="field"><label>Email (for reminder)</label><input type="email" id="schedEmail" placeholder="your@email.com"/></div>
+        <div class="field"><label>Category</label><div class="select-wrap"><select id="schedCategory"><option value="">Select category...</option><option>Academic / Subject Doubt</option><option>Career Advice</option><option>Personal / Life Help</option><option>Mental Wellness</option><option>Tech & Coding</option><option>Finance & Legal</option><option>Other</option></select></div></div>
+        <div class="field"><label>Preferred Date</label><input type="date" id="schedDate"/></div>
+        <div class="field"><label>Preferred Time Slot</label><div class="select-wrap"><select id="schedTime"><option value="">Choose time...</option><option>09:00 AM – 10:00 AM</option><option>10:00 AM – 11:00 AM</option><option>11:00 AM – 12:00 PM</option><option>02:00 PM – 03:00 PM</option><option>03:00 PM – 04:00 PM</option><option>05:00 PM – 06:00 PM</option><option>07:00 PM – 08:00 PM</option></select></div></div>
+      </div>
+      <div class="field"><label>Title of Your Request</label><input type="text" id="schedTitle" placeholder="Brief title"/></div>
+      <div class="field"><label>Describe Your Need</label><textarea id="schedMessage" placeholder="Explain what you need help with in detail..."></textarea></div>
+      <button class="btn-primary full" onclick="submitScheduledHelp()"><span>📅 Book My Session</span></button>
+      <p class="form-msg" id="schedMsg"></p>
+    </div>
+    <div class="sched-upcoming reveal" id="schedUpcomingWrap" style="display:none">
+      <h3 class="section-subtitle">📋 Your Upcoming Sessions</h3>
+      <div id="schedList" class="sched-list"></div>
+    </div>
+  </section>
+</div>
+
+<!-- ═══ EMERGENCY HELP PAGE ═══ -->
+<div id="page-emergency" class="page">
+  <section class="inner-page">
+    <div class="page-header">
+      <button class="back-btn" onclick="showPage('home')">← Back</button>
+      <div class="page-tag emergency-tag">🆘 Emergency</div>
+      <h2>Emergency Help</h2>
+      <p>In crisis? Fill this form and our team will contact you within minutes.</p>
+    </div>
+    <div class="emergency-alert-bar reveal">
+      <span>⚡</span> For life-threatening emergencies, call <strong>112</strong> immediately.
+    </div>
+    <div class="form-card reveal emergency-card">
+      <div class="lang-selector-row">
+        <label>🌐 Language / மொழி / भाषा</label>
+        <div class="lang-chips" id="emergLangChips">
+          <button class="lang-chip active" data-lang="en" onclick="selectLang(this,'emerg')">English</button>
+          <button class="lang-chip" data-lang="ta" onclick="selectLang(this,'emerg')">தமிழ்</button>
+          <button class="lang-chip" data-lang="hi" onclick="selectLang(this,'emerg')">हिन्दी</button>
+          <button class="lang-chip" data-lang="te" onclick="selectLang(this,'emerg')">తెలుగు</button>
+          <button class="lang-chip" data-lang="ml" onclick="selectLang(this,'emerg')">മലയാളം</button>
+          <button class="lang-chip" data-lang="kn" onclick="selectLang(this,'emerg')">ಕನ್ನಡ</button>
+        </div>
+        <input type="hidden" id="emergLang" value="en"/>
+      </div>
+      <div class="form-grid">
+        <div class="field"><label>Your Name</label><input type="text" id="emergName" placeholder="Your name"/></div>
+        <div class="field"><label>Phone Number</label><input type="tel" id="emergPhone" placeholder="+91 XXXXX XXXXX"/></div>
+      </div>
+      <div class="field"><label>Your Current Location</label><div class="location-input-wrap"><input type="text" id="emergLocation" placeholder="Street, area, city"/><button class="locate-btn" onclick="detectLocation('emergLocation', event)">📍 Detect</button></div></div>
+      <div class="field"><label>Emergency Type</label><div class="select-wrap"><select id="emergCategory"><option value="">Select type...</option><option>Mental Health Crisis</option><option>Physical Safety Concern</option><option>Food / Starvation Emergency</option><option>Domestic Violence</option><option>Accident / Injury</option><option>Financial Crisis</option><option>Other Emergency</option></select></div></div>
+      <div class="field"><label>Describe your situation</label><textarea id="emergSituation" placeholder="Tell us what is happening right now. Be as clear as possible..." style="height:140px;border:2px solid #ff6b6b"></textarea></div>
+      <button class="btn-emergency full" onclick="submitEmergency()"><span>🆘 Send Emergency Request</span></button>
+      <p class="form-msg" id="emergMsg"></p>
+    </div>
+    <div class="emergency-resources reveal">
+      <h3 class="section-subtitle">📞 Emergency Helplines (India)</h3>
+      <div class="helpline-grid">
+        <div class="helpline-card"><span class="helpline-num">112</span><span>Police / Fire / Ambulance</span></div>
+        <div class="helpline-card"><span class="helpline-num">iCall</span><span>Mental Health: 9152987821</span></div>
+        <div class="helpline-card"><span class="helpline-num">1091</span><span>Women Helpline</span></div>
+        <div class="helpline-card"><span class="helpline-num">1098</span><span>Child Helpline (CHILDLINE)</span></div>
+        <div class="helpline-card"><span class="helpline-num">NIMHANS</span><span>080-46110007</span></div>
+        <div class="helpline-card"><span class="helpline-num">iSPOOF</span><span>Suicide Prevention: 1800-599-0019</span></div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- ═══ VOLUNTEER REWARDS PAGE ═══ -->
+<div id="page-volunteers" class="page">
+  <section class="inner-page">
+    <div class="page-header">
+      <button class="back-btn" onclick="showPage('home')">← Back</button>
+      <div class="page-tag">🏅 Volunteers</div>
+      <h2>Volunteer & Earn Rewards</h2>
+      <p>Help others, earn points, unlock badges. Every act of kindness counts.</p>
+    </div>
+    <div class="volunteer-tabs reveal">
+      <button class="vtab active" id="vtab-join" onclick="switchVolunteerTab('join')">🤝 Join as Volunteer</button>
+      <button class="vtab" id="vtab-board" onclick="switchVolunteerTab('board')">🏆 Leaderboard</button>
+      <button class="vtab" id="vtab-my" onclick="switchVolunteerTab('my')">👤 My Profile</button>
+    </div>
+    <!-- Join Tab -->
+    <div id="vpanel-join" class="vpanel active">
+      <div class="badge-showcase reveal">
+        <div class="badge-item"><span class="badge-icon">🌱</span><div><strong>Newcomer</strong><small>0–49 pts</small></div></div>
+        <div class="badge-item"><span class="badge-icon">🥉</span><div><strong>Starter</strong><small>50–99 pts</small></div></div>
+        <div class="badge-item"><span class="badge-icon">🥈</span><div><strong>Helper</strong><small>100–199 pts</small></div></div>
+        <div class="badge-item"><span class="badge-icon">🥇</span><div><strong>Hero</strong><small>200–499 pts</small></div></div>
+        <div class="badge-item"><span class="badge-icon">⭐</span><div><strong>Champion</strong><small>500+ pts</small></div></div>
+      </div>
+      <div class="form-card reveal">
+        <div class="form-grid">
+          <div class="field"><label>Full Name</label><input type="text" id="volName" placeholder="Your name"/></div>
+          <div class="field"><label>Email</label><input type="email" id="volEmail" placeholder="your@email.com"/></div>
+          <div class="field"><label>Phone</label><input type="tel" id="volPhone" placeholder="+91 XXXXX XXXXX"/></div>
+        </div>
+        <div class="field"><label>Your Skills (select all that apply)</label>
+          <div class="skill-chips" id="volSkillChips">
+            <button class="skill-chip" onclick="toggleSkill(this)">Mentoring</button>
+            <button class="skill-chip" onclick="toggleSkill(this)">Food Delivery</button>
+            <button class="skill-chip" onclick="toggleSkill(this)">Counselling</button>
+            <button class="skill-chip" onclick="toggleSkill(this)">Tech Support</button>
+            <button class="skill-chip" onclick="toggleSkill(this)">Language Help</button>
+            <button class="skill-chip" onclick="toggleSkill(this)">Logistics</button>
+            <button class="skill-chip" onclick="toggleSkill(this)">Emergency Response</button>
+            <button class="skill-chip" onclick="toggleSkill(this)">Other</button>
+          </div>
+        </div>
+        <button class="btn-primary full" onclick="registerVolunteer()"><span>🤝 Register as Volunteer</span></button>
+        <p class="form-msg" id="volMsg"></p>
+      </div>
+    </div>
+    <!-- Leaderboard Tab -->
+    <div id="vpanel-board" class="vpanel" style="display:none">
+      <div class="leaderboard-wrap reveal" id="leaderboardWrap">
+        <div class="loading-spinner">Loading leaderboard...</div>
+      </div>
+    </div>
+    <!-- My Profile Tab -->
+    <div id="vpanel-my" class="vpanel" style="display:none">
+      <div class="form-card reveal">
+        <div class="field"><label>Enter your registered email</label><input type="email" id="volMyEmail" placeholder="your@email.com"/></div>
+        <button class="btn-primary" onclick="fetchMyVolProfile()"><span>🔍 View My Profile</span></button>
+        <p class="form-msg" id="volMyMsg"></p>
+        <div id="volMyProfile" class="vol-profile-card" style="display:none"></div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- ═══ REQUEST BOARD PAGE ═══ -->
+<div id="page-request" class="page">
+  <section class="inner-page">
+    <div class="page-header">
+      <button class="back-btn" onclick="showPage('home')">← Back</button>
+      <div class="page-tag">📋 Request Board</div>
+      <h2>Help, Donation & Food Requests</h2>
+      <p>Browse all open help requests, food donations, and available food listings in one place.</p>
+    </div>
+    <div class="request-filter-row reveal">
+      <button class="rfilter-btn active" onclick="filterRequests('all',this)">🔍 All</button>
+      <button class="rfilter-btn" onclick="filterRequests('help',this)">🤝 Help Requests</button>
+      <button class="rfilter-btn" onclick="filterRequests('donation',this)">🍱 Food Donations</button>
+      <button class="rfilter-btn" onclick="filterRequests('scheduled',this)">📅 Scheduled</button>
+    </div>
+    <div id="requestBoard" class="request-board reveal">
+      <div class="loading-spinner">Loading requests...</div>
+    </div>
+  </section>
+</div>
+
+<!-- FOOTER -->
+<!-- ═══ AI CHAT PAGE ═══ -->
+<div id="page-ai-chat" class="page">
+  <section class="inner-page">
+    <div class="page-header">
+      <button class="back-btn" onclick="showPage('home')">← Back</button>
+      <div class="page-tag">✨ AI Powered</div>
+      <h2>Talk to Lyra</h2>
+      <p>Your smart AI companion — ask anything, feel heard, get real answers.</p>
+    </div>
+
+    <!-- Mood selector -->
+    <div class="ai-mood-row reveal">
+      <span class="ai-mood-label">How are you feeling?</span>
+      <div class="ai-mood-chips" id="aiMoodChips">
+        <button class="ai-mood-chip" onclick="aiSetMood(this,'😊 Happy')">😊 Happy</button>
+        <button class="ai-mood-chip" onclick="aiSetMood(this,'😔 Sad')">😔 Sad</button>
+        <button class="ai-mood-chip" onclick="aiSetMood(this,'😰 Anxious')">😰 Anxious</button>
+        <button class="ai-mood-chip" onclick="aiSetMood(this,'😤 Frustrated')">😤 Frustrated</button>
+        <button class="ai-mood-chip" onclick="aiSetMood(this,'😶 Numb')">😶 Numb</button>
+        <button class="ai-mood-chip" onclick="aiSetMood(this,'🌊 Overwhelmed')">🌊 Overwhelmed</button>
+      </div>
+    </div>
+
+    <!-- Chat window -->
+    <div class="ai-chat-window reveal" id="aiChatWindow">
+      <div class="ai-chat-messages" id="aiChatMessages"></div>
+      <div class="ai-chat-typing" id="aiChatTyping" style="display:none">
+        <span class="ai-avatar-dot">💙</span>
+        <div class="ai-typing-dots"><span></span><span></span><span></span></div>
+      </div>
+    </div>
+
+    <!-- Quick prompts -->
+    <div class="ai-quick-row reveal">
+      <button class="ai-quick-chip" onclick="aiSendQuick('I need someone to talk to')">💬 I need to talk</button>
+      <button class="ai-quick-chip" onclick="aiSendQuick('Help me with my studies or homework')">📚 Study help</button>
+      <button class="ai-quick-chip" onclick="aiSendQuick('Give me career advice')">🎯 Career advice</button>
+      <button class="ai-quick-chip" onclick="aiSendQuick('Can you help me find food or resources?')">🛒 Find resources</button>
+      <button class="ai-quick-chip" onclick="aiSendQuick('I have a general question')">❓ Ask anything</button>
+      <button class="ai-quick-chip" onclick="aiSendQuick('I am feeling overwhelmed and need help')">🌊 Feeling overwhelmed</button>
+    </div>
+
+    <!-- Input -->
+    <div class="ai-chat-input-wrap reveal">
+      <textarea id="aiChatInput" class="ai-chat-input" placeholder="Ask anything — questions, advice, or just talk…" rows="1"
+        oninput="aiAutoResize(this)"
+        onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();aiSendMessage()}"></textarea>
+      <button class="ai-send-btn" id="aiSendBtn" onclick="aiSendMessage()">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+      </button>
+    </div>
+    <p class="ai-disclaimer">💡 This is AI-powered support, not professional therapy. If you're in crisis, please reach out to a mental health professional.</p>
+  </section>
+</div>
+
+<!-- ═══ FLOATING CHAT BUBBLE ═══ -->
+<div id="aiFab" title="Chat with Lyra" onclick="showPage('ai-chat')">
+  <span>✨</span>
+  <div class="ai-fab-tooltip">Chat with Lyra</div>
+</div>
+
+<footer id="site-footer">
+  <div class="footer-inner">
+    <div class="footer-brand">
+      <svg width="18" height="18" viewBox="0 0 28 28" fill="none"><path d="M14 2L17.5 10H26L19.5 15L22 23L14 18L6 23L8.5 15L2 10H10.5L14 2Z" fill="url(#fsg)"/><defs><linearGradient id="fsg" x1="2" y1="2" x2="26" y2="26"><stop stop-color="#2EFFA0"/><stop offset="1" stop-color="#9B8FFF"/></linearGradient></defs></svg>
+      <span class="logo-text small">SilentHelp</span>
+    </div>
+    <div class="footer-links">
+      <a onclick="showPage('help')">Ask Help</a>
+      <a onclick="showPage('food-market')">Food Market</a>
+      <a onclick="showPage('donate')">Donate</a>
+      <a onclick="showPage('track')">Track Order</a>
+      <a onclick="showPage('my-orders')">My Orders</a>
+      <a onclick="showPage('contact')">Contact</a>
+      <a onclick="showPage('request')">Requests</a>
+      <a onclick="showPage('volunteers')">Volunteers</a>
+      <a onclick="showPage('emergency')">Emergency</a>
+    </div>
+    <span class="footer-copy">Helping quietly, changing lives loudly. © 2026</span>
+  </div>
+</footer>
+
+
+<!-- ═══ INBOX PAGE ═══ -->
+<div id="page-inbox" class="page">
+  <section class="inner-page">
+    <div class="page-header">
+      <button class="back-btn" onclick="showPage('home')">← Back</button>
+      <div class="page-tag">📬 Inbox</div>
+      <h2>Your Messages</h2>
+      <p>Messages, replies and acceptance notifications appear here.</p>
+    </div>
+    <div id="inboxList" class="inbox-list reveal">
+      <div style="text-align:center;padding:60px;opacity:.5"><div style="font-size:3rem">📭</div><p>Your inbox is empty</p></div>
+    </div>
+  </section>
+</div>
+
+<!-- ═══ REQUEST DIALOG MODAL ═══ -->
+<div id="reqDialogModal" class="req-dialog-overlay" onclick="if(event.target===this)closeReqDialog()">
+  <div class="req-dialog-box">
+    <button class="req-dialog-close" onclick="closeReqDialog()">✕</button>
+    <div id="rdTypeTag" class="req-type-tag"></div>
+    <h3 id="rdTitle" style="margin:10px 0 4px;font-size:1.15rem"></h3>
+    <p id="rdPerson" style="color:var(--text-dim);font-size:0.85rem;margin-bottom:12px"></p>
+    <div id="rdDetails" style="background:var(--surface2);border-radius:10px;padding:12px;font-size:0.88rem;line-height:1.6;color:var(--text);margin-bottom:18px"></div>
+    <div style="border-top:1px solid var(--border);padding-top:16px">
+      <label style="font-size:0.82rem;font-weight:600;color:var(--text-dim);text-transform:uppercase;letter-spacing:.05em">Send a Message</label>
+      <textarea id="rdMsgInput" placeholder="Type your message to this person..." style="width:100%;margin-top:8px;padding:12px;border-radius:10px;border:1px solid var(--border);background:var(--surface2);color:var(--text);font-family:inherit;font-size:0.9rem;resize:vertical;min-height:80px;box-sizing:border-box"></textarea>
+      <p id="rdMsgStatus" style="font-size:0.82rem;margin:6px 0 10px;min-height:18px"></p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <button class="btn-primary" onclick="sendReqMessage()" style="flex:1">💬 Send Message</button>
+        <button class="btn-primary" id="rdAcceptBtn" onclick="acceptFromDialog()" style="flex:1;background:linear-gradient(130deg,#34D399,#059669)">✔ Accept Request</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ FOOD DETAIL MODAL ═══ -->
+<div id="foodDetailModal" class="req-dialog-overlay" onclick="if(event.target===this)closeFoodDetail()">
+  <div class="req-dialog-box" style="max-width:460px;padding:0;overflow:hidden">
+    <button class="req-dialog-close" onclick="closeFoodDetail()" style="z-index:10">✕</button>
+    <div class="fdm-img" style="height:200px;background:var(--surface2);display:flex;align-items:center;justify-content:center;overflow:hidden"></div>
+    <div style="padding:20px">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
+        <h3 class="fdm-title" style="margin:0;font-size:1.2rem;flex:1"></h3>
+        <span class="fdm-badge food-badge"></span>
+      </div>
+      <p class="fdm-desc" style="color:var(--text-dim);font-size:0.88rem;line-height:1.55;margin-bottom:14px"></p>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px">
+        <span class="fdm-location" style="font-size:0.82rem;color:var(--text-dimmer)"></span>
+        <span class="fdm-qty" style="font-size:0.82rem;color:var(--text-dimmer)"></span>
+        <span class="fdm-event" style="font-size:0.82rem;color:var(--text-dimmer)"></span>
+        <span class="fdm-donor" style="font-size:0.82rem;color:var(--accent)"></span>
+      </div>
+      <div style="display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--border);padding-top:14px">
+        <div class="fdm-price food-price" style="font-size:1.2rem"></div>
+        <button class="food-add-btn fdm-add-btn" style="font-size:0.9rem;padding:9px 20px"></button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ TOAST ═══ -->
+<div id="shToast" class="sh-toast"></div>
+
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="script.js"></script>
+</body>
+</html>
